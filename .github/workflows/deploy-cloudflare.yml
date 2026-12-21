@@ -25,16 +25,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Resolve pnpm store path
-        id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-store-${{ runner.os }}-
+      - uses: ./.github/actions/pnpm-cache
 
       # Workspace imports resolve through built dist/ outputs. Keep this exact
       # clean-checkout order: install, build, type checks, tests, asset checks,
@@ -84,7 +75,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22"
-          cache: "pnpm"
+
+      - uses: ./.github/actions/pnpm-cache
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
