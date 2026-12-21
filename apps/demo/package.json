@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "zfb dev",
     "dev:worker": "node scripts/dev-worker.mjs",
+    "dev:worker:encrypted": "node scripts/dev-worker-encrypted.mjs",
     "typecheck": "pnpm run worker:types:check && tsc -b && zfb check && zfb wind audit --plan build --fail-on warning",
     "prebuild": "node scripts/clean-output.mjs",
     "build": "tsc -b && zfb build",
@@ -21,7 +22,7 @@
     "test:e2e": "pnpm run test:e2e:mocked && pnpm run test:e2e:worker",
     "test:e2e:mocked": "playwright test --pass-with-no-tests --config playwright.config.ts",
     "test:e2e:worker": "playwright test --pass-with-no-tests --config playwright.worker.config.ts",
-    "test:output": "node --test tests/output.node-test.mjs",
+    "test:output": "node --test tests/output.node-test.mjs tests/encrypted-dev.node-test.mjs",
     "seed": "node scripts/seed-runner.mjs",
     "seed:local": "pnpm run seed -- --target local",
     "test:seed": "node --test scripts/seed-manifest.node-test.mjs && vitest run --config vitest.worker.config.ts src/worker/features/photos/seed.integration.worker.test.ts"
@@ -34,6 +35,7 @@
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.20.3",
     "@cloudflare/workers-types": "5.20260809.1",
+    "@dotenvx/primitives": "4.4.0",
     "@playwright/test": "1.62.1",
     "@testing-library/user-event": "14.6.3",
     "@types/node": "^24.13.3",

@@ -55,6 +55,60 @@ pnpm --filter @vector-image-detection/demo run deploy:dry-run:production
 
 `wrangler dev` uses the local configuration and fake/test providers where applicable. It does not prove compatibility with live Workers AI or Vectorize. The local `ai.remote` binding requires Cloudflare access if code actually invokes it; tests must use provider fakes.
 
+### Local Worker with an encrypted password gate
+
+Use the encrypted Worker command on Linux, macOS, or WSL. It uses the same
+local Worker configuration and serves HTTPS on loopback. The frontend-only
+`pnpm demo:dev` and credential-free test commands still work without a profile.
+
+From the repository root, install dependencies and build the demo:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm --filter @vector-image-detection/demo run build
+```
+
+On the machine that will run the Worker, use a private Bash terminal with
+tracing disabled. Enter a fresh local password and a separate value using
+cookie-safe characters (for example letters, digits, underscores and hyphens).
+Use values dedicated to this local demo.
+
+```bash
+(
+  set +x
+  set -o pipefail
+  unset demo_password demo_cookie
+  umask 077
+  mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}" &&
+    IFS= read -rsp 'Local demo password: ' demo_password &&
+    printf '\n' >&2 &&
+    IFS= read -rsp 'Local demo cookie value: ' demo_cookie &&
+    printf '\n' >&2 &&
+    printf '%s\n' "$demo_password" "$demo_cookie" | pnpm run demo:dev:encrypted --init
+)
+```
+
+Setup writes two mode-`600` files under
+`${XDG_CONFIG_HOME:-$HOME/.config}/vector-image-detection/`, a mode-`700`
+directory outside the checkout. Keep both files out of Git and shared build
+roots. Setup refuses to overwrite an existing pair.
+
+| File              | Records                                                                                 |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| `.env.demo-local` | `DOTENV_PUBLIC_KEY_DEMO_LOCAL`, encrypted `AUTH_PASSWORD`, encrypted `AUTH_PASS_COOKIE` |
+| `.env.keys`       | `DOTENV_PRIVATE_KEY_DEMO_LOCAL`                                                         |
+
+Run `pnpm run demo:dev:encrypted` and open `https://127.0.0.1:8787/` using
+Wrangler's local development certificate. To pick a different loopback port,
+append `--port 8788`. The launcher reads only this pair and hands Wrangler
+only the two gate values, in memory. Remote bindings are disabled. The demo
+uses the built static assets, so rebuild when changing the frontend.
+
+To roll back the local cutover, stop this process and use the previous local
+entry point. The legacy `pnpm --filter @vector-image-detection/demo run dev:worker`
+and its dotenv behavior remain available. Keep or remove the two new files
+locally according to your credential-retention policy.
+
 ## Later production provisioning and release
 
 The checked-in production config contains inert placeholders and `PUBLIC_WRITES_ENABLED: "false"`. Never edit it with a real account ID or resource name. Use CI/release environment variables to render `.wrangler.production.generated.json` only after an operator has provisioned the resources named in the [operator guide](../docs/src/content/docs/guides/demo-and-own-photos.mdx). For the exact, ordered, copy-pasteable list of remaining human actions, see the [operator runbook](../../docs/enable-public-uploads-runbook.md).
@@ -86,7 +140,7 @@ Secrets are uploaded with the version itself via `wrangler deploy --secrets-file
 | `AUTH_PASS_COOKIE`     | `AUTH_PASS_COOKIE`         | Fixed cookie value that lets CI and agents skip the prompt.     |
 | `DEMO_PREFLIGHT_TOKEN` | `OPERATOR_PREFLIGHT_TOKEN` | Bearer token for the operator readiness and purge endpoints.    |
 
-The two gate secrets deliberately keep their un-prefixed names: they already exist on the repository under exactly those names and are also the keys used in the local `.env`, so one name covers CI, the deployed Worker, and local dev.
+The CI secrets, deployed Worker bindings, and encrypted local profile use the same names.
 
 `pnpm run cloudflare:demo-preflight` requires `DEMO_PREFLIGHT_URL`, `DEMO_PREFLIGHT_TOKEN`, and exact values for all three acknowledgements:
 

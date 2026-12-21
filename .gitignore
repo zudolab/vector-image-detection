@@ -13,3 +13,5 @@ test-results/
 .wrangler-e2e-state/
 .wrangler.production.generated.json
 .env
+.env.demo-local
+.env.keys

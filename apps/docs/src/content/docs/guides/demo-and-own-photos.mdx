@@ -8,6 +8,10 @@ sidebar_position: 2
 
 Site 全体は password wall の背後にあり、それ自体が public writes を有効化する前提条件です — `AUTH_PASSWORD`/`AUTH_PASS_COOKIE` の 2 つの secret が production Worker に届いていない限り、Worker は serve 自体を拒否します（詳細は step 9）。password wall は認証済み運用者 API（`/api/v1/operator/**` prefix — readiness と purge）には適用されません。この bearer-auth な exemption は password gate より厳格な認証であることに加え、readiness preflight と purge tooling がこの経路に到達できる必要があるため、そして gate 自体が misconfigured な状態でも readiness がその問題を report できるよう、gate の状態に関わらず常に有効です。
 
+## ローカル Worker の password gate
+
+ローカル専用の `AUTH_PASSWORD` と `AUTH_PASS_COOKIE` は、checkout の外にある暗号化 profile に保存できます。別ファイルの復号鍵も Git には追加しません。作成手順は [demo README](https://github.com/zudolab/vector-image-detection/blob/main/apps/demo/README.md#local-worker-with-an-encrypted-password-gate) を参照してください。作成後は repository root で `pnpm run demo:dev:encrypted` を実行します。Worker は loopback の HTTPS で動作し、remote binding は無効です。開発用 frontend と credential-free CI は profile なしで動作します。
+
 ## 公開前チェックリスト（順序を変えない）
 
 1. **権限を分離する。** 専用 Cloudflare API token を作り、必要な account/zone と Workers deploy、D1、R2、Queues、Vectorize、Workers AI、rate-limit binding、route の最小権限だけを与えます。token、account ID、resource ID、preflight bearer token を git・ブラウザー・ログに入れません。
@@ -26,7 +30,7 @@ Site 全体は password wall の背後にあり、それ自体が public writes 
    ```
 
 9. **認証済み preflight を pass させる。** provisioning 中は repository variable `DEMO_DEPLOYMENT_ENABLED` を unset のままにし、demo deploy job を安全に skip させます。resource、read-only Worker、secret、acknowledgement がすべて用意できた最後の段階でだけ `DEMO_DEPLOYMENT_ENABLED=true` を設定します。`DEMO_PREFLIGHT_URL` と secret `DEMO_PREFLIGHT_TOKEN` を用意し、`pnpm run cloudflare:demo-preflight` を実行します。`/api/v1/operator/readiness` がすべての required check を `pass`、production、public writes enabled、正しいモデル/Vectorize invariant と返さない限り CI の demo deploy は停止します。
-   deploy 用 secret も同時に用意します。`AUTH_PASSWORD`、`AUTH_PASS_COOKIE`、`DEMO_PREFLIGHT_TOKEN`（deploy 後の `OPERATOR_PREFLIGHT_TOKEN`）の 3 つを repository secret に入れます。gate secret 2 つは prefix を付けません。すでにその名前で repository secret に存在し、local の `.env` でも同じ key を使うためです。CI は `wrangler deploy --secrets-file` で version と一緒に upload するので、dashboard での手動設定は不要です。gate secret が欠けた production Worker は serve を拒否します。
+   deploy 用 secret も同時に用意します。`AUTH_PASSWORD`、`AUTH_PASS_COOKIE`、`DEMO_PREFLIGHT_TOKEN`（deploy 後の `OPERATOR_PREFLIGHT_TOKEN`）の 3 つを repository secret に入れます。gate secret 2 つは既存の repository secret と Worker binding の名前を使います。CI は `wrangler deploy --secrets-file` で version と一緒に upload するので、dashboard での手動設定は不要です。gate secret が欠けた production Worker は serve を拒否します。
    deploy 前の gate は「この Worker の readiness endpoint がまだそこに無い」状態を許容します。name が解決しない、connection が拒否される、Cloudflare の 1000 番台 edge error が返る場合に加えて、readiness JSON として parse できない body を返す `200`（旧 build や SPA shell が応答している状態）も同じ扱いで `::warning::` にして先へ進み、deploy がその Worker を置き換えます。境界は parse できるかどうかです。parse できる body はこの Worker が応答した証拠なので、check が fail していれば従来どおり job を止めます。`401` や `404` などの応答も止めます。初回 deploy だけは verification より先に traffic が切り替わりますが、password wall が公開を防ぎ、`DEMO_DEPLOYMENT_ENABLED` が人による opt-in として残り、deploy 後の strict gate が必ず走って失敗時に rollback command を出力します。
 10. **public writes を有効化する。** preflight と acknowledgement 後にのみ generated production config が true を設定し deploy します。deploy 後は一つの upload、処理状態、media authorization、human tag exact search、AI-word exact search、related degradation を運用者が記録して確認します。この live smoke test は provisioning 前には「完了」と宣言しません。
 
