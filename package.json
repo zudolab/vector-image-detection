@@ -22,6 +22,7 @@
     "fetch-samples": "node scripts/fetch-samples.mjs",
     "demo:seed:local": "pnpm --filter @vector-image-detection/demo run seed:local",
     "demo:dev": "pnpm --filter @vector-image-detection/demo run dev",
+    "demo:dev:encrypted": "pnpm --filter @vector-image-detection/demo run dev:worker:encrypted",
     "docs:preview": "pnpm --filter @vector-image-detection/docs run preview",
     "demo:preview": "pnpm --filter @vector-image-detection/demo run preview",
     "cloudflare:assets": "node scripts/cloudflare/assert-assets.mjs",
